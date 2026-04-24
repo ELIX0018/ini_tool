@@ -1,10 +1,10 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QTableWidget, QTableWidgetItem, QPushButton, QHeaderView,
-    QMessageBox, QSplitter, QFrame
+    QMessageBox, QSplitter, QFrame, QLineEdit
 )
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QColor
 from typing import Dict, Optional
 import copy
 
@@ -23,13 +23,6 @@ class ConfigEditorWidget(QWidget):
         main_layout = QVBoxLayout(self)
         main_layout.setSpacing(10)
         main_layout.setContentsMargins(20, 20, 20, 20)
-
-        title_label = QLabel("配置编辑器")
-        title_font = QFont()
-        title_font.setPointSize(16)
-        title_font.setBold(True)
-        title_label.setFont(title_font)
-        main_layout.addWidget(title_label)
 
         selection_frame = QFrame()
         selection_frame.setFrameStyle(QFrame.Shape.StyledPanel)
@@ -65,7 +58,6 @@ class ConfigEditorWidget(QWidget):
         self.table_widget.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table_widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table_widget.setMinimumHeight(300)
-        self.table_widget.itemChanged.connect(self._on_item_changed)
         editor_layout.addWidget(self.table_widget)
 
         main_layout.addWidget(editor_frame)
@@ -119,25 +111,20 @@ class ConfigEditorWidget(QWidget):
             key_item = QTableWidgetItem(key)
             key_item.setFlags(key_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             key_item.setData(Qt.ItemDataRole.UserRole, (section_name, key))
+            key_item.setForeground(QColor("#808080"))
             self.table_widget.setItem(row, 0, key_item)
 
-            value_item = QTableWidgetItem(value)
-            value_item.setData(Qt.ItemDataRole.UserRole, (section_name, key))
-            self.table_widget.setItem(row, 1, value_item)
+            line_edit = QLineEdit(value)
+            line_edit.setProperty("section", section_name)
+            line_edit.setProperty("key", key)
+            line_edit.textChanged.connect(
+                lambda text, s=section_name, k=key: self._on_line_edit_changed(s, k, text)
+            )
+            self.table_widget.setCellWidget(row, 1, line_edit)
 
         self.table_widget.blockSignals(False)
 
-    def _on_item_changed(self, item: QTableWidgetItem):
-        if item.column() != 1:
-            return
-
-        data = item.data(Qt.ItemDataRole.UserRole)
-        if not data:
-            return
-
-        section, key = data
-        new_value = item.text()
-        
+    def _on_line_edit_changed(self, section: str, key: str, new_value: str):
         if section in self._data and key in self._data[section]:
             old_value = self._data[section][key]
             if old_value != new_value:
