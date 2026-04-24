@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 from typing import Dict, Optional
+import copy
 
 
 class ConfigEditorWidget(QWidget):
@@ -14,6 +15,7 @@ class ConfigEditorWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._data: Dict[str, Dict[str, str]] = {}
+        self._original_data: Dict[str, Dict[str, str]] = {}
         self._modified_sections: set = set()
         self._setup_ui()
 
@@ -81,7 +83,8 @@ class ConfigEditorWidget(QWidget):
         main_layout.addStretch()
 
     def set_data(self, data: Dict[str, Dict[str, str]]):
-        self._data = data
+        self._original_data = copy.deepcopy(data)
+        self._data = copy.deepcopy(data)
         self._modified_sections.clear()
         self._populate_sections()
         self.table_widget.clearContents()
@@ -156,8 +159,12 @@ class ConfigEditorWidget(QWidget):
         )
 
         if reply == QMessageBox.StandardButton.Yes:
+            if current_section in self._original_data:
+                self._data[current_section] = copy.deepcopy(self._original_data[current_section])
+            
             if current_section in self._modified_sections:
                 self._modified_sections.remove(current_section)
+            
             self._on_section_changed(current_section)
             QMessageBox.information(self, "重置成功", f"\"{current_section}\" 已重置为原始值")
 
